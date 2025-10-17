@@ -1,0 +1,294 @@
+% !Mode:: "TeX:UTF-8"
+
+\chapter{环境搭建与测试}
+
+\section{环境搭建}
+
+下载安装C语言编译器gcc，编译器版本为gcc-12.2.0。
+
+下载并安装win环境下的flex与bison，版本信息如图~\ref{fig:version}~所示。
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.7\textwidth]{version}
+  \caption{版本信息}\label{fig:version}
+  \vspace{\baselineskip}
+  \end{figure}
+
+\section{测试}
+\subsection{lex-alone测试}
+
+运行结果如图~\ref{fig:lex-alone}所示。
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.7\textwidth]{lex-alone}
+  \caption{lex-alone测试结果}\label{fig:lex-alone}
+  \vspace{\baselineskip}
+  \end{figure}
+
+\subsection{lex-bison测试}
+
+运行结果如图~\ref{fig:flex-bison}所示。
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.7\textwidth]{flex-bison}
+  \caption{flex-bison测试结果}\label{fig:flex-bison}
+  \vspace{\baselineskip}
+  \end{figure}
+
+可以看到当前语法在 test.y 里要求输入序列是 HI HI BYE。如果我们在hi和bye之间插入一个hello，则会提示 parse error如图~\ref{fig:flex-bison-error}所示。
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.7\textwidth]{flex-bison-error}
+  \caption{flex-bison测试错误结果}\label{fig:flex-bison-error}
+  \vspace{\baselineskip}
+  \end{figure}
+
+
+\chapter{应用-serverDeploy}
+
+\section{设计思路}
+在部署服务器时不同部署工具的配置文件往往采用不同的语法，如DockerFile、yaml等，
+如果有这样一种工具，当我们输入简单的、条目式的配置要求，指定某种部署工具，
+可以生成对应工具的配置文件，就非常好了。尤其是对于一些会区分tab与space的格式，
+出现人工失误时往往难以被觉察，作者在计算机网络课设深受其害，如果有一个自动化工具可以自己写就非常完美了，
+这就是deploy。在设计serverDeploy语法时，考虑借鉴类似 JSON 的块状结构，
+这样的输入格式简单，重点在容易识别。对于语法解析器
+的设计可以减低不少难度。
+
+\section{功能概述}
+ServerDeploy 是一个基于 Flex 和 Bison 的自定义配置语言，
+用于定义和自动化生成服务器基础设施的部署配置。
+通过简单的声明式语法，用户可以描述复杂的服务器架构，
+并自动生成相应的配置文件、Docker 镜像、Kubernetes 部署脚本等。
+
+用户可以通过使用该语言在config文件中写server配置块，
+这个server配置块的功能是定义了一个Web服务器的部署规格。
+在实际应用中，这些配置信息可以被部署工具（如Ansible、
+Kubernetes、Docker等）用来实际部署服务器。在解析器中，
+server是一个token，它在词法分析器中被识别，
+并在语法分析器中对应一个component_type。
+\section{语法说明}
+
+\subsection{基本结构}
+ServerDeploy 语言采用类似 JSON 的块状结构，
+每个组件由一个类型声明和一组属性组成：
+\begin{lstlisting}[caption={Example of Deploy code}]
+  component_type {
+    property_name: value
+    property_name: value
+    ...
+}
+\end{lstlisting}
+
+\subsection{支持的组件类型}
+1. server - Web 服务器配置
+
+2. database - 数据库服务器配置  
+
+3. cache - 缓存服务器配置
+
+4. application - 应用服务器配置
+
+5. load_balancer - 负载均衡器配置
+
+
+\begin{table}[H]
+  \caption{属性说明}\label{tab:sxsm}
+  \vspace{0.5em}\wuhao
+  \begin{tabularx}{\textwidth}{XXXXXX}
+  \toprule[1.5pt]
+\textbf{属性} & \textbf{类型} & \textbf{必需} & \textbf{描述} & \textbf{示例} \\
+  \midrule[1pt]
+name & 字符串 & 是 & 组件唯一标识 & "web-server" \\
+host & 字符串 & 是 & 服务器域名或IP & "api.example.com" \\
+port & 整数 & 是 & 服务端口号 & 8080 \\
+type & 字符串 & 是 & 服务器软件类型 & "nginx", "nodejs" \\
+instances & 整数 & 是 & 实例数量 & 3 \\
+memory & 浮点数 & 是 & 内存大小(GB) & 2.5 \\
+cpu & 浮点数 & 是 & CPU核心数 & 1.5 \\
+environment & 字符串 & 是 & 运行环境 & "production" \\
+version & 字符串 & 是 & 软件版本 & "1.20" \\
+replicas & 整数 & 否 & Kubernetes副本数 & 4 \\
+  \bottomrule[1.5pt]
+  \end{tabularx}
+  \vspace{\baselineskip}
+\end{table}
+
+\subsection{编译和运行}
+
+编译步骤：
+\begin{itemize}
+  \item  生成语法分析器 : bison -d serverdeploy.y
+  \item  生成词法分析器 : flex serverdeploy.l
+  \item  编译链接 : gcc -o serverdeploy serverdeploy.tab.c lex.yy.c
+\end{itemize}
+
+运行方式(win)：
+\begin{itemize}
+  \item  从标准输入读取配置 : Get-Content deploy.config \textbar~./serverdeploy
+\end{itemize}
+
+\subsection{配置示例}
+具体参见文件deploy.config。
+
+\subsection{输出文件说明}
+运行成功后，会在 output/ 目录生成以下文件结构：
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.7\textwidth]{mulu}
+  \caption{生成目录tree}\label{fig:mulu}
+  \vspace{\baselineskip}
+  \end{figure}
+
+\subsection{文件内容说明}
+\begin{enumerate}
+  \item Nginx 配置文件
+  \begin{itemize}
+    \item 基于 server组件生成；
+    \item 包含监听端口、服务器名称、代理设置；
+    \item 包含资源限制注释。
+  \end{itemize}
+  
+  \item Dockerfile
+  \begin{itemize}
+    \item  基于所有组件类型生成
+    \item  指定基础镜像和版本
+    \item  暴露服务端口
+    \item  包含资源限制注释
+  \end{itemize}
+  \item Kubernetes 部署文件
+  \begin{itemize}
+    \item 基于 database 和 application 组件生成
+    \item 包含完整的 Deployment 和 Service 配置
+    \item 自动计算资源请求和限制
+    \item 支持副本数量配置
+    \end{itemize}
+  \item 启动脚本
+  \begin{itemize}
+    \item 基于所有组件类型生成；
+    \item 包含环境信息和启动命令；
+    \item 根据不同服务器类型使用相应的启动方式。
+  \end{itemize}
+  
+\end{enumerate}
+
+\section{扩展开发指南}
+
+\subsection{添加新的组件类型}
+
+\begin{enumerate}
+  \item \textbf{在词法分析器中添加 token}
+  
+\begin{lstlisting}[language=C, caption={serverdeploy.l}]
+new_component    { return NEW_COMPONENT; }
+\end{lstlisting}
+
+  \item \textbf{在语法分析器中定义 token 和规则}
+
+\begin{lstlisting}[language=C, caption={serverdeploy.y}]
+%token NEW_COMPONENT
+
+component_type:
+    SERVER { $$ = "server"; }
+    | NEW_COMPONENT { $$ = "new_component"; }  // 新增
+    ;
+
+// 添加属性处理
+property:
+    // ... 现有属性
+    | NEW_PROPERTY ':' STRING { /* 处理新属性 */ }
+    ;
+\end{lstlisting}
+
+  \item \textbf{实现部署逻辑}
+
+\begin{lstlisting}[language=C]
+else if (strcmp(component_type, "new_component") == 0) {
+    generate_new_component_config(config);
+}
+\end{lstlisting}
+\end{enumerate}
+
+\subsection{添加新的输出格式}
+
+\begin{enumerate}
+  \item \textbf{创建生成函数}
+
+\begin{lstlisting}[language=C]
+void generate_new_format_config(ServerConfig config) {
+    char filename[100];
+    snprintf(filename, sizeof(filename), "output/newformat/%s.config", config.name);
+    
+    FILE *file = fopen(filename, "w");
+    if (file) {
+        // 生成配置文件内容
+        fprintf(file, "配置内容...\n");
+        fclose(file);
+        printf("[NEWFORMAT] Generated config: %s\n", filename);
+    }
+}
+\end{lstlisting}
+
+  \item \textbf{在部署函数中调用}
+
+\begin{lstlisting}[language=C]
+create_directory("output/newformat");
+
+// 在适当的位置调用生成函数
+generate_new_format_config(config);
+\end{lstlisting}
+\end{enumerate}
+
+\subsection{添加新的属性}
+
+\begin{enumerate}
+  \item \textbf{在词法分析器中添加 token}
+
+\begin{lstlisting}[language=C]
+new_property    { return NEW_PROPERTY; }
+\end{lstlisting}
+
+  \item \textbf{在语法分析器中处理属性}
+
+\begin{lstlisting}[language=C]
+%token NEW_PROPERTY
+
+property:
+    // ... 现有属性
+    | NEW_PROPERTY ':' STRING { 
+        strncpy(current_config.new_property, $3, sizeof(current_config.new_property)-1); 
+        free($3); 
+    }
+    | NEW_PROPERTY ':' NUMBER { 
+        current_config.new_property_num = $3; 
+    }
+\end{lstlisting}
+
+  \item \textbf{扩展配置结构体}
+
+\begin{lstlisting}[language=C]
+typedef struct {
+    // ... 现有字段
+    char new_property[50];      // 新字符串属性
+    int new_property_num;       // 新数字属性
+} ServerConfig;
+\end{lstlisting}
+\end{enumerate}
+
+\subsection{验证规则扩展}
+
+在 \texttt{validate\_config} 函数中添加新的验证逻辑：
+
+\begin{lstlisting}[language=C]
+void validate_config(ServerConfig config, const char* type) {
+    // ... 现有验证
+    
+    // 新属性验证
+    if (strlen(config.new_property) == 0) {
+        yyerror("New property is required for this component type");
+    }
+}
+\end{lstlisting}
+

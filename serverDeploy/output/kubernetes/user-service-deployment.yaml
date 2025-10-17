@@ -1,0 +1,40 @@
+# Auto-generated Kubernetes deployment for user-service
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: user-service
+  labels:
+    app: user-service
+spec:
+  replicas: 4
+  selector:
+    matchLabels:
+      app: user-service
+  template:
+    metadata:
+      labels:
+        app: user-service
+    spec:
+      containers:
+      - name: user-service
+        image: nodejs:2.1
+        ports:
+        - containerPort: 3000
+        resources:
+          requests:
+            memory: "1024Mi"
+            cpu: "800m"
+          limits:
+            memory: "1024Mi"
+            cpu: "800m"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: user-service-service
+spec:
+  selector:
+    app: user-service
+  ports:
+  - port: 3000
+    targetPort: 3000
